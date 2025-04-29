@@ -16,6 +16,9 @@
 
 package de.metanome.algorithms.hyucc.structures;
 
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
@@ -23,6 +26,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.uni_potsdam.hpi.utils.CollectionUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -86,6 +90,79 @@ public class PositionListIndex {
 	public boolean isUnique() {
 		return this.size() == 0;
 	}
+
+	public boolean isUnique(int numRecords, int maxViolations, AtomicInteger violations, String rhsName) {
+		if (numRecords <= 1 || size() == 0) {
+			return true;
+		}
+
+		int maxFrequency = 0;
+		IntArrayList dominantCluster = null;
+		for (IntArrayList cluster : this.clusters) {
+			if (cluster.size() > maxFrequency) {
+				maxFrequency = cluster.size();
+				dominantCluster = cluster;
+			}
+		}
+
+		int violationCount = numRecords - maxFrequency;
+
+		violations.set(violationCount);
+
+		if (violationCount > 0) {
+			List<String> violationDetails = new ArrayList<>();
+			for (IntArrayList cluster : this.clusters) {
+				if (cluster != dominantCluster) {
+					for (int id : cluster) {
+						violationDetails.add(String.valueOf(id));
+					}
+				}
+			}
+			storeViolationDetails(violationDetails, -1, attribute, "[]", rhsName);
+		}
+
+
+		return violationCount <= maxViolations;
+	}
+
+	private void storeViolationDetails(List<String> violationDetails, int lhsAttr, int rhsAttr, String lhs, String rhs) {
+		// Create a file in the system's temp directory.
+		File tempFile = new File(System.getProperty("java.io.tmpdir"), "violations_ucc_temp.txt");
+		try (FileWriter writer = new FileWriter(tempFile, true)) {  // Open file in append mode.
+			writer.write("UCC(" + lhsAttr+ "," + lhs + "->" + rhsAttr + "," + rhs + "): " + String.join(",", violationDetails) + System.lineSeparator());
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
+	}
+
+	public boolean isUniqueWith(int[][] compressedRecords, BitSet otherAttrs, List<IntegerPair> comparisonSuggestions, int maxViolations, AtomicInteger violations) {
+		int attrsSize = otherAttrs.cardinality();
+		int violationCount = 0;
+
+		for (IntArrayList cluster : this.clusters) {
+			Object2IntOpenHashMap<ClusterIdentifier> value2record = new Object2IntOpenHashMap<>(cluster.size());
+			for (int recordId : cluster) {
+				ClusterIdentifier value = this.buildClusterIdentifier(otherAttrs, attrsSize, compressedRecords[recordId]);
+				if (value == null) {
+					continue;
+				}
+				if (value2record.containsKey(value)) {
+					comparisonSuggestions.add(new IntegerPair(recordId, value2record.getInt(value)));
+					violationCount++;
+					if (violationCount > maxViolations) {
+						violations.set(violationCount);
+						return false;
+					}
+				}
+				value2record.put(value, recordId);
+			}
+		}
+
+		violations.set(violationCount);
+		return true;
+	}
+
+
 
 	public boolean isUniqueWith(int[][] compressedRecords, BitSet otherAttrs, List<IntegerPair> comparisonSuggestions) {
 		int attrsSize = otherAttrs.cardinality();

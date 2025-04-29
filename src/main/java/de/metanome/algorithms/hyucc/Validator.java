@@ -9,8 +9,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.metanome.algorithm_integration.AlgorithmExecutionException;
+import de.metanome.algorithm_integration.ColumnIdentifier;
 import de.metanome.algorithms.hyucc.structures.IntegerPair;
 import de.metanome.algorithms.hyucc.structures.PositionListIndex;
 import de.metanome.algorithms.hyucc.structures.UCCSet;
@@ -18,6 +20,7 @@ import de.metanome.algorithms.hyucc.structures.UCCTree;
 import de.metanome.algorithms.hyucc.structures.UCCTreeElement;
 import de.metanome.algorithms.hyucc.structures.UCCTreeElementUCCPair;
 import de.metanome.algorithms.hyucc.utils.Logger;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 public class Validator {
 
@@ -29,7 +32,9 @@ public class Validator {
 	private float efficiencyThreshold;
 	private MemoryGuardian memoryGuardian;
 	private ExecutorService executor;
-	
+	ObjectArrayList<ColumnIdentifier> columnIdentifiers;
+	int numRecords;
+	int maxViolations;
 	private int level = 1;
 
 	public Validator(UCCSet negCover, UCCTree posCover, int[][] compressedRecords, List<PositionListIndex> plis, float efficiencyThreshold, boolean parallel, MemoryGuardian memoryGuardian) {
@@ -41,6 +46,24 @@ public class Validator {
 		this.efficiencyThreshold = efficiencyThreshold;
 		this.memoryGuardian = memoryGuardian;
 		
+		if (parallel) {
+			int numThreads = Runtime.getRuntime().availableProcessors();
+			this.executor = Executors.newFixedThreadPool(numThreads);
+		}
+	}
+
+	public Validator(UCCSet negCover, UCCTree posCover, int[][] compressedRecords, List<PositionListIndex> plis, float efficiencyThreshold, boolean parallel, MemoryGuardian memoryGuardian, ObjectArrayList<ColumnIdentifier> columnIdentifiers, int numRecords, int maxViolations) {
+		this.negCover = negCover;
+		this.posCover = posCover;
+//		this.negCover = new UCCTree(plis.size(), -1);
+		this.plis = plis;
+		this.compressedRecords = compressedRecords;
+		this.efficiencyThreshold = efficiencyThreshold;
+		this.memoryGuardian = memoryGuardian;
+		this.columnIdentifiers = columnIdentifiers;
+		this.numRecords = numRecords;
+		this.maxViolations = maxViolations;
+
 		if (parallel) {
 			int numThreads = Runtime.getRuntime().availableProcessors();
 			this.executor = Executors.newFixedThreadPool(numThreads);
@@ -68,14 +91,14 @@ public class Validator {
 		public ValidationTask(UCCTreeElementUCCPair elementUCCPair) {
 			this.elementUCCPair = elementUCCPair;
 		}
-		public ValidationResult call() throws Exception {
+		public ValidationResult call2() throws Exception {
 			ValidationResult result = new ValidationResult();
-			
+
 			UCCTreeElement element = this.elementUCCPair.getElement();
 			BitSet ucc = this.elementUCCPair.getUCC();
-			
+
 			result.validations = result.validations + 1;
-			
+
 			if (Validator.this.level == 1) {
 				int uccAttr = ucc.nextSetBit(0);
 				if (!Validator.this.plis.get(uccAttr).isUnique()) {
@@ -86,13 +109,46 @@ public class Validator {
 			}
 			else {
 				int firstAttr = ucc.nextSetBit(0);
-				
+
 				ucc.clear(firstAttr);
 				boolean isValid = Validator.this.plis.get(firstAttr).isUniqueWith(Validator.this.compressedRecords, ucc, result.comparisonSuggestions);
 				ucc.set(firstAttr);
-				
+
 				result.intersections++;
-				
+
+				if (!isValid) {
+					element.setUCC(false);
+					result.invalidUCCs.add(ucc);
+				}
+			}
+			return result;
+		}
+		public ValidationResult call() throws Exception {
+			ValidationResult result = new ValidationResult();
+
+			UCCTreeElement element = this.elementUCCPair.getElement();
+			BitSet ucc = this.elementUCCPair.getUCC();
+
+			result.validations = result.validations + 1;
+
+			if (Validator.this.level == 1) {
+				int uccAttr = ucc.nextSetBit(0);
+				AtomicInteger violations = new AtomicInteger(0);
+				if (!Validator.this.plis.get(uccAttr).isUnique(numRecords, maxViolations, violations, columnIdentifiers.get(plis.get(uccAttr).getAttribute()).toString())) {
+					element.setUCC(false);
+					result.invalidUCCs.add(ucc);
+				}
+				result.intersections++;
+			}
+			else {
+				int firstAttr = ucc.nextSetBit(0);
+
+				ucc.clear(firstAttr);
+				boolean isValid = Validator.this.plis.get(firstAttr).isUniqueWith(Validator.this.compressedRecords, ucc, result.comparisonSuggestions);
+				ucc.set(firstAttr);
+
+				result.intersections++;
+
 				if (!isValid) {
 					element.setUCC(false);
 					result.invalidUCCs.add(ucc);
@@ -101,6 +157,7 @@ public class Validator {
 			return result;
 		}
 	}
+
 
 	private ValidationResult validateSequential(List<UCCTreeElementUCCPair> currentLevel) throws AlgorithmExecutionException {
 		ValidationResult validationResult = new ValidationResult();

@@ -56,6 +56,8 @@ public class HyUCC implements UniqueColumnCombinationsAlgorithm, BooleanParamete
 	private String tableName;
 	private List<String> attributeNames;
 	private int numAttributes;
+	private float threshold = 1.0f;
+
 
 	@Override
 	public String getAuthors() {
@@ -184,86 +186,89 @@ public class HyUCC implements UniqueColumnCombinationsAlgorithm, BooleanParamete
 	}
 
 	private void executeHyUCC() throws AlgorithmExecutionException {
-		// Initialize
-		Logger.getInstance().writeln("Initializing ...");
-		RelationalInput relationalInput = this.getInput();
-		this.initialize(relationalInput);
-		
-		///////////////////////////////////////////////////////
-		// Build data structures for sampling and validation //
-		///////////////////////////////////////////////////////
-		
-		// Calculate plis
-		Logger.getInstance().writeln("Reading data and calculating plis ...");
-		PLIBuilder pliBuilder = new PLIBuilder(this.inputRowLimit);
-		List<PositionListIndex> plis = pliBuilder.getPLIs(relationalInput, this.numAttributes, this.valueComparator.isNullEqualNull());
-		this.closeInput(relationalInput);
+        // Initialize
+        Logger.getInstance().writeln("Initializing ...");
+        RelationalInput relationalInput = this.getInput();
+        this.initialize(relationalInput);
 
-		final int numRecords = pliBuilder.getNumLastRecords();
-		pliBuilder = null;
-		
-		if (numRecords == 0) {
-			ObjectArrayList<ColumnIdentifier> columnIdentifiers = this.buildColumnIdentifiers();
-			for (int attr = 0; attr < this.numAttributes; attr++)
-				this.resultReceiver.receiveResult(new UniqueColumnCombination(new ColumnCombination(columnIdentifiers.get(attr))));
-			return;
-		}
-		
-		// Sort plis by number of clusters: For searching in the covers and for validation, it is good to have attributes with few non-unique values and many clusters left in the prefix tree
-		Logger.getInstance().writeln("Sorting plis by number of clusters ...");
-		Collections.sort(plis, new Comparator<PositionListIndex>() {
-			@Override
-			public int compare(PositionListIndex o1, PositionListIndex o2) {		
-				int numClustersInO1 = numRecords - o1.getNumNonUniqueValues() + o1.getClusters().size();
-				int numClustersInO2 = numRecords - o2.getNumNonUniqueValues() + o2.getClusters().size();
-				return numClustersInO2 - numClustersInO1;
-			}
-		});
-		
-		// Calculate inverted plis
-		Logger.getInstance().writeln("Inverting plis ...");
-		int[][] invertedPlis = this.invertPlis(plis, numRecords);
+        ///////////////////////////////////////////////////////
+        // Build data structures for sampling and validation //
+        ///////////////////////////////////////////////////////
 
-		// Extract the integer representations of all records from the inverted plis
-		Logger.getInstance().writeln("Extracting integer representations for the records ...");
-		int[][] compressedRecords = new int[numRecords][];
-		for (int recordId = 0; recordId < numRecords; recordId++)
-			compressedRecords[recordId] = this.fetchRecordFrom(recordId, invertedPlis);
-		invertedPlis = null;
-		
-		// Initialize the negative cover
-		UCCSet negCover = new UCCSet(this.numAttributes, this.maxUccSize);
-		
-		// Initialize the positive cover
-		UCCTree posCover = new UCCTree(this.numAttributes, this.maxUccSize);
-		posCover.addMostGeneralUniques();
-		
-		//////////////////////////
-		// Build the components //
-		//////////////////////////
+        // Calculate plis
+        Logger.getInstance().writeln("Reading data and calculating plis ...");
+        PLIBuilder pliBuilder = new PLIBuilder(this.inputRowLimit);
+        List<PositionListIndex> plis = pliBuilder.getPLIs(relationalInput, this.numAttributes, this.valueComparator.isNullEqualNull());
+        this.closeInput(relationalInput);
 
-		// TODO: implement parallel sampling
-		
-		Sampler sampler = new Sampler(negCover, posCover, compressedRecords, plis, this.efficiencyThreshold, this.valueComparator, this.memoryGuardian);
-		Inductor inductor = new Inductor(negCover, posCover, this.memoryGuardian);
-		Validator validator = new Validator(negCover, posCover, compressedRecords, plis, this.efficiencyThreshold, this.validateParallel, this.memoryGuardian);
-		
-		List<IntegerPair> comparisonSuggestions = new ArrayList<>();
-		do {
-			UCCList newNonUCCs = sampler.enrichNegativeCover(comparisonSuggestions);
-			inductor.updatePositiveCover(newNonUCCs);
-			comparisonSuggestions = validator.validatePositiveCover();
-		}
-		while (comparisonSuggestions != null);
-		negCover = null;
-		
-		// Output all valid FDs
-		Logger.getInstance().writeln("Translating UCC-tree into result format ...");
-		
-		int numUCCs = posCover.addUniqueColumnCombinationsInto(this.resultReceiver, this.buildColumnIdentifiers(), plis);
-		
-		Logger.getInstance().writeln("... done! (" + numUCCs + " UCCs)");
-	}
+        final int numRecords = pliBuilder.getNumLastRecords();
+        pliBuilder = null;
+
+        ObjectArrayList<ColumnIdentifier> columnIdentifiers = null;
+        if (numRecords == 0) {
+            columnIdentifiers = this.buildColumnIdentifiers();
+            for (int attr = 0; attr < this.numAttributes; attr++)
+                this.resultReceiver.receiveResult(new UniqueColumnCombination(new ColumnCombination(columnIdentifiers.get(attr))));
+            return;
+        }
+
+        // Sort plis by number of clusters: For searching in the covers and for validation, it is good to have attributes with few non-unique values and many clusters left in the prefix tree
+        Logger.getInstance().writeln("Sorting plis by number of clusters ...");
+        Collections.sort(plis, new Comparator<PositionListIndex>() {
+            @Override
+            public int compare(PositionListIndex o1, PositionListIndex o2) {
+                int numClustersInO1 = numRecords - o1.getNumNonUniqueValues() + o1.getClusters().size();
+                int numClustersInO2 = numRecords - o2.getNumNonUniqueValues() + o2.getClusters().size();
+                return numClustersInO2 - numClustersInO1;
+            }
+        });
+
+        // Calculate inverted plis
+        Logger.getInstance().writeln("Inverting plis ...");
+        int[][] invertedPlis = this.invertPlis(plis, numRecords);
+
+        // Extract the integer representations of all records from the inverted plis
+        Logger.getInstance().writeln("Extracting integer representations for the records ...");
+        int[][] compressedRecords = new int[numRecords][];
+        for (int recordId = 0; recordId < numRecords; recordId++)
+            compressedRecords[recordId] = this.fetchRecordFrom(recordId, invertedPlis);
+        invertedPlis = null;
+
+        // Initialize the negative cover
+        UCCSet negCover = new UCCSet(this.numAttributes, this.maxUccSize);
+
+        // Initialize the positive cover
+        UCCTree posCover = new UCCTree(this.numAttributes, this.maxUccSize);
+        posCover.addMostGeneralUniques();
+
+        //////////////////////////
+        // Build the components //
+        //////////////////////////
+
+        // TODO: implement parallel sampling
+        int maxViolations = (int) (numRecords - (numRecords * threshold));
+        Logger.getInstance().writeln("Max Violations: " + maxViolations);
+
+        Sampler sampler = new Sampler(negCover, posCover, compressedRecords, plis, this.efficiencyThreshold, this.valueComparator, this.memoryGuardian);
+        Inductor inductor = new Inductor(negCover, posCover, this.memoryGuardian);
+        Validator validator = new Validator(negCover, posCover, compressedRecords, plis, this.efficiencyThreshold, this.validateParallel, this.memoryGuardian, columnIdentifiers, numRecords, maxViolations);
+
+        List<IntegerPair> comparisonSuggestions = new ArrayList<>();
+        do {
+            UCCList newNonUCCs = sampler.enrichNegativeCover(comparisonSuggestions);
+            inductor.updatePositiveCover(newNonUCCs);
+            comparisonSuggestions = validator.validatePositiveCover();
+        }
+        while (comparisonSuggestions != null);
+        negCover = null;
+
+        // Output all valid FDs
+        Logger.getInstance().writeln("Translating UCC-tree into result format ...");
+
+        int numUCCs = posCover.addUniqueColumnCombinationsInto(this.resultReceiver, this.buildColumnIdentifiers(), plis);
+
+        Logger.getInstance().writeln("... done! (" + numUCCs + " UCCs)");
+    }
 
 	private RelationalInput getInput() throws InputGenerationException, AlgorithmConfigurationException {
 		RelationalInput relationalInput = this.inputGenerator.generateNewCopy();
