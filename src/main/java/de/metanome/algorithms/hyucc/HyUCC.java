@@ -249,14 +249,14 @@ public class HyUCC implements UniqueColumnCombinationsAlgorithm, BooleanParamete
         int maxViolations = (int) (numRecords - (numRecords * threshold));
         Logger.getInstance().writeln("Max Violations: " + maxViolations);
 
-        Sampler sampler = new Sampler(negCover, posCover, compressedRecords, plis, this.efficiencyThreshold, this.valueComparator, this.memoryGuardian);
-        Inductor inductor = new Inductor(negCover, posCover, this.memoryGuardian);
+        //Sampler sampler = new Sampler(negCover, posCover, compressedRecords, plis, this.efficiencyThreshold, this.valueComparator, this.memoryGuardian);
+        //Inductor inductor = new Inductor(negCover, posCover, this.memoryGuardian);
         Validator validator = new Validator(negCover, posCover, compressedRecords, plis, this.efficiencyThreshold, this.validateParallel, this.memoryGuardian, columnIdentifiers, numRecords, maxViolations);
 
         List<IntegerPair> comparisonSuggestions = new ArrayList<>();
         do {
-            UCCList newNonUCCs = sampler.enrichNegativeCover(comparisonSuggestions);
-            inductor.updatePositiveCover(newNonUCCs);
+            //UCCList newNonUCCs = sampler.enrichNegativeCover(comparisonSuggestions);
+            //inductor.updatePositiveCover(newNonUCCs);
             comparisonSuggestions = validator.validatePositiveCover();
         }
         while (comparisonSuggestions != null);

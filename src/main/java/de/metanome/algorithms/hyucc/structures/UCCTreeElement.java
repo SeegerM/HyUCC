@@ -15,6 +15,8 @@ public class UCCTreeElement {
 
 	protected UCCTreeElement[] children;
 	protected boolean isUCC;
+
+	protected Float score;
 	protected int numAttributes;
 	
 	public UCCTreeElement(int numAttributes, boolean isUCC) {
@@ -27,7 +29,11 @@ public class UCCTreeElement {
 	}
 	
 	// children
-	
+
+	public void addScore(float localScore) {
+		this.score = localScore;
+	}
+
 	public UCCTreeElement[] getChildren() {
 		return this.children;
 	}

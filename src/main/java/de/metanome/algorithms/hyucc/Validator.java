@@ -137,6 +137,8 @@ public class Validator {
 				if (!Validator.this.plis.get(uccAttr).isUnique(numRecords, maxViolations, violations, columnIdentifiers.get(plis.get(uccAttr).getAttribute()).toString())) {
 					element.setUCC(false);
 					result.invalidUCCs.add(ucc);
+				} else {
+					element.addScore(violations.get() == 0 ? 1f : 1f - ((float) violations.get() / (float) Validator.this.numRecords));
 				}
 				result.intersections++;
 			}
@@ -144,7 +146,9 @@ public class Validator {
 				int firstAttr = ucc.nextSetBit(0);
 
 				ucc.clear(firstAttr);
-				boolean isValid = Validator.this.plis.get(firstAttr).isUniqueWith(Validator.this.compressedRecords, ucc, result.comparisonSuggestions);
+
+				AtomicInteger violations = new AtomicInteger(0);
+				boolean isValid = Validator.this.plis.get(firstAttr).isUniqueWith(Validator.this.compressedRecords, ucc, result.comparisonSuggestions, maxViolations, violations);
 				ucc.set(firstAttr);
 
 				result.intersections++;
@@ -152,6 +156,8 @@ public class Validator {
 				if (!isValid) {
 					element.setUCC(false);
 					result.invalidUCCs.add(ucc);
+				} else {
+					element.addScore(violations.get() == 0 ? 1f : 1f - ((float) violations.get() / (float) Validator.this.numRecords));
 				}
 			}
 			return result;
