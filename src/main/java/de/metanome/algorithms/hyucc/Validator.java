@@ -143,12 +143,20 @@ public class Validator {
 				result.intersections++;
 			}
 			else {
+				List<String> lhsIdentifiers = new ArrayList<>();
+				for (int rhsAttr = ucc.nextSetBit(0); rhsAttr >= 0;
+					 rhsAttr = ucc.nextSetBit(rhsAttr + 1)){
+					lhsIdentifiers.add(columnIdentifiers.get(plis.get(rhsAttr).getAttribute()).toString());
+				}
+				String uccString = String.join(",", lhsIdentifiers);
+
 				int firstAttr = ucc.nextSetBit(0);
 
 				ucc.clear(firstAttr);
 
 				AtomicInteger violations = new AtomicInteger(0);
-				boolean isValid = Validator.this.plis.get(firstAttr).isUniqueWith(Validator.this.compressedRecords, ucc, result.comparisonSuggestions, maxViolations, violations);
+
+				boolean isValid = Validator.this.plis.get(firstAttr).isUniqueWith(Validator.this.compressedRecords, ucc, result.comparisonSuggestions, maxViolations, violations, uccString);
 				ucc.set(firstAttr);
 
 				result.intersections++;

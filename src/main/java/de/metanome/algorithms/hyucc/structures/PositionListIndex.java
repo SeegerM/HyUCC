@@ -102,7 +102,8 @@ public class PositionListIndex {
 				violationDetails.add(String.valueOf(id));
 			}
 		}
-		storeViolationDetails(violationDetails, -1, attribute, "[]", rhsName);
+		if(violationDetails.size() <= maxViolations)
+			storeViolationDetails(violationDetails, -1, attribute, "[]", rhsName);
 
 
 		violations.set(violationDetails.size());
@@ -120,10 +121,10 @@ public class PositionListIndex {
 		}
 	}
 
-	public boolean isUniqueWith(int[][] compressedRecords, BitSet otherAttrs, List<IntegerPair> comparisonSuggestions, int maxViolations, AtomicInteger violations) {
+	public boolean isUniqueWith(int[][] compressedRecords, BitSet otherAttrs, List<IntegerPair> comparisonSuggestions, int maxViolations, AtomicInteger violations, String uccString) {
 		int attrsSize = otherAttrs.cardinality();
 		int violationCount = 0;
-
+		List<String> violationDetails = new ArrayList<>();
 		for (IntArrayList cluster : this.clusters) {
 			Object2IntOpenHashMap<ClusterIdentifier> value2record = new Object2IntOpenHashMap<>(cluster.size());
 			for (int recordId : cluster) {
@@ -132,7 +133,11 @@ public class PositionListIndex {
 					continue;
 				}
 				if (value2record.containsKey(value)) {
-					comparisonSuggestions.add(new IntegerPair(recordId, value2record.getInt(value)));
+					violationDetails.add(String.valueOf(recordId));
+					int otherRowId = value2record.getInt(value);
+					if (!violationDetails.contains(String.valueOf(otherRowId)))
+						violationDetails.add(String.valueOf(otherRowId));
+					comparisonSuggestions.add(new IntegerPair(recordId, otherRowId));
 					violationCount++;
 					if (violationCount > maxViolations) {
 						violations.set(violationCount);
@@ -143,6 +148,7 @@ public class PositionListIndex {
 			}
 		}
 
+		storeViolationDetails(violationDetails, -1, attribute, "[]", uccString);
 		violations.set(violationCount);
 		return true;
 	}
