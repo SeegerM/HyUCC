@@ -96,33 +96,18 @@ public class PositionListIndex {
 			return true;
 		}
 
-		int maxFrequency = 0;
-		IntArrayList dominantCluster = null;
+		List<String> violationDetails = new ArrayList<>();
 		for (IntArrayList cluster : this.clusters) {
-			if (cluster.size() > maxFrequency) {
-				maxFrequency = cluster.size();
-				dominantCluster = cluster;
+			for (int id : cluster) {
+				violationDetails.add(String.valueOf(id));
 			}
 		}
-
-		int violationCount = numRecords - maxFrequency;
-
-		violations.set(violationCount);
-
-		if (violationCount > 0) {
-			List<String> violationDetails = new ArrayList<>();
-			for (IntArrayList cluster : this.clusters) {
-				if (cluster != dominantCluster) {
-					for (int id : cluster) {
-						violationDetails.add(String.valueOf(id));
-					}
-				}
-			}
-			storeViolationDetails(violationDetails, -1, attribute, "[]", rhsName);
-		}
+		storeViolationDetails(violationDetails, -1, attribute, "[]", rhsName);
 
 
-		return violationCount <= maxViolations;
+		violations.set(violationDetails.size());
+
+		return violationDetails.size() <= maxViolations;
 	}
 
 	private void storeViolationDetails(List<String> violationDetails, int lhsAttr, int rhsAttr, String lhs, String rhs) {
