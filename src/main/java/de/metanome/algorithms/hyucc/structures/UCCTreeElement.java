@@ -7,7 +7,9 @@ import de.metanome.algorithm_integration.ColumnCombination;
 import de.metanome.algorithm_integration.ColumnIdentifier;
 import de.metanome.algorithm_integration.result_receiver.ColumnNameMismatchException;
 import de.metanome.algorithm_integration.result_receiver.CouldNotReceiveResultException;
+import de.metanome.algorithm_integration.result_receiver.RelaxedUniqueColumnCombinationResultReceiver;
 import de.metanome.algorithm_integration.result_receiver.UniqueColumnCombinationResultReceiver;
+import de.metanome.algorithm_integration.results.RelaxedUniqueColumnCombination;
 import de.metanome.algorithm_integration.results.UniqueColumnCombination;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -176,7 +178,7 @@ public class UCCTreeElement {
 		}
 	}
 
-	public int addUniqueColumnCombinationsInto(UniqueColumnCombinationResultReceiver resultReceiver, BitSet ucc, ObjectArrayList<ColumnIdentifier> columnIdentifiers, List<PositionListIndex> plis) throws CouldNotReceiveResultException, ColumnNameMismatchException {
+	public int addUniqueColumnCombinationsInto(RelaxedUniqueColumnCombinationResultReceiver resultReceiver, BitSet ucc, ObjectArrayList<ColumnIdentifier> columnIdentifiers, List<PositionListIndex> plis) throws CouldNotReceiveResultException, ColumnNameMismatchException {
 		int numUCCs = 0;
 		if (this.isUCC) {
 			ColumnIdentifier[] columns = new ColumnIdentifier[ucc.cardinality()];
@@ -185,7 +187,7 @@ public class UCCTreeElement {
 				int columnId = plis.get(i).getAttribute(); // Here we translate the column i back to the real column i before the sorting
 				columns[j++] = columnIdentifiers.get(columnId); 
 			}
-			UniqueColumnCombination uccResult = new UniqueColumnCombination(new ColumnCombination(columns));
+			RelaxedUniqueColumnCombination uccResult = new RelaxedUniqueColumnCombination(new ColumnCombination(columns), Double.valueOf(this.score));
 			resultReceiver.receiveResult(uccResult);
 			numUCCs++;
 			return numUCCs;

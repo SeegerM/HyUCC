@@ -7,6 +7,7 @@ import java.util.List;
 import de.metanome.algorithm_integration.ColumnIdentifier;
 import de.metanome.algorithm_integration.result_receiver.ColumnNameMismatchException;
 import de.metanome.algorithm_integration.result_receiver.CouldNotReceiveResultException;
+import de.metanome.algorithm_integration.result_receiver.RelaxedUniqueColumnCombinationResultReceiver;
 import de.metanome.algorithm_integration.result_receiver.UniqueColumnCombinationResultReceiver;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -96,7 +97,7 @@ public class UCCTree extends UCCTreeElement {
 		return null;
 	}
 
-	public int addUniqueColumnCombinationsInto(UniqueColumnCombinationResultReceiver resultReceiver, ObjectArrayList<ColumnIdentifier> columnIdentifiers, List<PositionListIndex> plis) throws CouldNotReceiveResultException, ColumnNameMismatchException {
+	public int addUniqueColumnCombinationsInto(RelaxedUniqueColumnCombinationResultReceiver resultReceiver, ObjectArrayList<ColumnIdentifier> columnIdentifiers, List<PositionListIndex> plis) throws CouldNotReceiveResultException, ColumnNameMismatchException {
 		return this.addUniqueColumnCombinationsInto(resultReceiver, new BitSet(), columnIdentifiers, plis);
 	}
 

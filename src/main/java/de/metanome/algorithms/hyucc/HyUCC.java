@@ -10,23 +10,18 @@ import de.metanome.algorithm_integration.AlgorithmConfigurationException;
 import de.metanome.algorithm_integration.AlgorithmExecutionException;
 import de.metanome.algorithm_integration.ColumnCombination;
 import de.metanome.algorithm_integration.ColumnIdentifier;
-import de.metanome.algorithm_integration.algorithm_types.BooleanParameterAlgorithm;
-import de.metanome.algorithm_integration.algorithm_types.IntegerParameterAlgorithm;
-import de.metanome.algorithm_integration.algorithm_types.RelationalInputParameterAlgorithm;
-import de.metanome.algorithm_integration.algorithm_types.UniqueColumnCombinationsAlgorithm;
-import de.metanome.algorithm_integration.configuration.ConfigurationRequirement;
-import de.metanome.algorithm_integration.configuration.ConfigurationRequirementBoolean;
-import de.metanome.algorithm_integration.configuration.ConfigurationRequirementInteger;
-import de.metanome.algorithm_integration.configuration.ConfigurationRequirementRelationalInput;
+import de.metanome.algorithm_integration.algorithm_types.*;
+import de.metanome.algorithm_integration.configuration.*;
 import de.metanome.algorithm_integration.input.InputGenerationException;
 import de.metanome.algorithm_integration.input.RelationalInput;
 import de.metanome.algorithm_integration.input.RelationalInputGenerator;
+import de.metanome.algorithm_integration.result_receiver.RelaxedUniqueColumnCombinationResultReceiver;
 import de.metanome.algorithm_integration.result_receiver.UniqueColumnCombinationResultReceiver;
+import de.metanome.algorithm_integration.results.RelaxedUniqueColumnCombination;
 import de.metanome.algorithm_integration.results.UniqueColumnCombination;
 import de.metanome.algorithms.hyucc.structures.IntegerPair;
 import de.metanome.algorithms.hyucc.structures.PLIBuilder;
 import de.metanome.algorithms.hyucc.structures.PositionListIndex;
-import de.metanome.algorithms.hyucc.structures.UCCList;
 import de.metanome.algorithms.hyucc.structures.UCCSet;
 import de.metanome.algorithms.hyucc.structures.UCCTree;
 import de.metanome.algorithms.hyucc.utils.Logger;
@@ -35,14 +30,14 @@ import de.uni_potsdam.hpi.utils.CollectionUtils;
 import de.uni_potsdam.hpi.utils.FileUtils;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-public class HyUCC implements UniqueColumnCombinationsAlgorithm, BooleanParameterAlgorithm, IntegerParameterAlgorithm, RelationalInputParameterAlgorithm {
-    
+public class HyUCC implements RelaxedUniqueColumnCombinationAlgorithm, StringParameterAlgorithm, BooleanParameterAlgorithm, IntegerParameterAlgorithm, RelationalInputParameterAlgorithm {
+
 	public enum Identifier {
-		INPUT_GENERATOR, NULL_EQUALS_NULL, VALIDATE_PARALLEL, ENABLE_MEMORY_GUARDIAN, MAX_UCC_SIZE, INPUT_ROW_LIMIT
+		THRESHOLD, INPUT_GENERATOR, NULL_EQUALS_NULL, VALIDATE_PARALLEL, ENABLE_MEMORY_GUARDIAN, MAX_UCC_SIZE, INPUT_ROW_LIMIT
 	};
 
 	private RelationalInputGenerator inputGenerator = null;
-	private UniqueColumnCombinationResultReceiver resultReceiver = null;
+	private RelaxedUniqueColumnCombinationResultReceiver resultReceiver = null;
 
 	private ValueComparator valueComparator;
 	private final MemoryGuardian memoryGuardian = new MemoryGuardian(true);
@@ -107,13 +102,28 @@ public class HyUCC implements UniqueColumnCombinationsAlgorithm, BooleanParamete
 		inputRowLimit.setDefaultValues(defaultInputRowLimit);
 		inputRowLimit.setRequired(false);
 		configs.add(inputRowLimit);
-		
+
+		ConfigurationRequirementString threshold = new ConfigurationRequirementString(HyUCC.Identifier.THRESHOLD.name());
+		String[] defaultThreshold = new String[1];
+		threshold.setDefaultValues(defaultThreshold);
+		threshold.setRequired(false);
+		configs.add(threshold);
+
 		return configs;
 	}
 
 	@Override
-	public void setResultReceiver(UniqueColumnCombinationResultReceiver resultReceiver) {
+	public void setResultReceiver(RelaxedUniqueColumnCombinationResultReceiver resultReceiver) {
 		this.resultReceiver = resultReceiver;
+	}
+
+
+	@Override
+	public void setStringConfigurationValue(String identifier, String... values) throws AlgorithmConfigurationException {
+		if (Identifier.THRESHOLD.name().equals(identifier))
+			this.threshold = Float.parseFloat(values[0]);
+		else
+			this.handleUnknownConfiguration(identifier, CollectionUtils.concat(values, ","));
 	}
 
 	@Override
@@ -208,7 +218,7 @@ public class HyUCC implements UniqueColumnCombinationsAlgorithm, BooleanParamete
         if (numRecords == 0) {
             columnIdentifiers = this.buildColumnIdentifiers();
             for (int attr = 0; attr < this.numAttributes; attr++)
-                this.resultReceiver.receiveResult(new UniqueColumnCombination(new ColumnCombination(columnIdentifiers.get(attr))));
+                this.resultReceiver.receiveResult(new RelaxedUniqueColumnCombination(new ColumnCombination(columnIdentifiers.get(attr)), 1d));
             return;
         }
 
