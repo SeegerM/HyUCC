@@ -214,9 +214,8 @@ public class HyUCC implements RelaxedUniqueColumnCombinationAlgorithm, StringPar
         final int numRecords = pliBuilder.getNumLastRecords();
         pliBuilder = null;
 
-        ObjectArrayList<ColumnIdentifier> columnIdentifiers = null;
+        ObjectArrayList<ColumnIdentifier> columnIdentifiers = this.buildColumnIdentifiers();
         if (numRecords == 0) {
-            columnIdentifiers = this.buildColumnIdentifiers();
             for (int attr = 0; attr < this.numAttributes; attr++)
                 this.resultReceiver.receiveResult(new RelaxedUniqueColumnCombination(new ColumnCombination(columnIdentifiers.get(attr)), 1d));
             return;
