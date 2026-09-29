@@ -98,8 +98,10 @@ public class PositionListIndex {
 
 		List<String> violationDetails = new ArrayList<>();
 		for (IntArrayList cluster : this.clusters) {
-			for (int id : cluster) {
-				violationDetails.add(String.valueOf(id));
+			// Keep one occurrence per distinct value: a cluster of k rows needs
+			// k-1 deletions, not k. Witnesses must describe that same deletion set.
+			for (int i = 1; i < cluster.size(); i++) {
+				violationDetails.add(String.valueOf(cluster.getInt(i)));
 			}
 		}
 		if(violationDetails.size() <= maxViolations)
